@@ -40,6 +40,8 @@ export const config = {
 	/** 0 locks /api/settings (public deployments); otherwise only loopback/private IPs may edit. */
 	allowSettings: env('ALLOW_SETTINGS', '1') !== '0',
 	port: Number(env('PORT', '4000')),
+	/** Pools idle this long are deleted with their trades; 0 keeps everything. */
+	retentionDays: Number(env('RETENTION_DAYS', '14')),
 	dbPath: env('DB_PATH', '../../data/radar.sqlite'),
 	publicUrl: env('PUBLIC_URL', 'https://pep3marquez.com/dbc-radar').replace(/\/+$/, ''),
 	alerts: {

@@ -141,6 +141,7 @@ Checks: `bunx biome ci .` · `bunx tsc --noEmit -p apps/indexer` · in `apps/web
 | `ALLOW_SETTINGS` | `1` | `0` makes the browser Connection page read-only. |
 | `PORT` | `4000` | Indexer HTTP port. |
 | `DB_PATH` | `../../data/radar.sqlite` | SQLite file (relative to `apps/indexer`). |
+| `RETENTION_DAYS` | `14` | Pools idle this long are deleted with their trades, tokens and old alerts, so the database stays bounded (`0` keeps everything). |
 | `PUBLIC_URL` | `https://pep3marquez.com/dbc-radar` | Base URL used in alert links. |
 | `ALERT_CURVE_THRESHOLD` | `0.8` | Site-wide curve alert level (`0` disables). |
 | `ALERT_GRADUATIONS` | `1` | Graduation alerts on/off. |

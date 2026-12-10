@@ -7,6 +7,7 @@ import { createIngestor } from './ingest'
 import { createMetrics } from './metrics'
 import { createPriceFeed } from './prices'
 import { createProviders } from './providers'
+import { createRetention } from './retention'
 import { createRiskWatcher } from './risk-watch'
 import { openDb } from './store/db'
 import { telemetry } from './telemetry'
@@ -42,6 +43,8 @@ ingestor.subscribe(alerts.onEvent, true)
 console.log(`[alerts] ${alerts.describe()}`)
 await alerts.start()
 const enricher = createEnricher(db, providers.enrichBackend)
+const retention = createRetention(db)
+retention.start()
 enricher.start()
 
 // The API comes up first: a dead or slow provider must not keep the dashboard (and the
@@ -75,6 +78,7 @@ const shutdown = async () => {
 	risk.stop()
 	alerts.stop()
 	enricher.stop()
+	retention.stop()
 	server.stop()
 	db.close()
 	process.exit(0)

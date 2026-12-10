@@ -5,6 +5,9 @@ import { dirname } from 'node:path'
 export const openDb = (path: string) => {
 	mkdirSync(dirname(path), { recursive: true })
 	const db = new Database(path, { create: true, strict: true })
+	// auto_vacuum only takes effect on a new file (or after a VACUUM): lets retention.ts hand
+	// freed pages back to the OS instead of the file only ever growing.
+	db.exec('PRAGMA auto_vacuum = INCREMENTAL;')
 	db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;')
 	db.exec(`
 		CREATE TABLE IF NOT EXISTS pools (
