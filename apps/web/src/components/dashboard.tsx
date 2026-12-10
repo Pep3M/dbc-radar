@@ -9,6 +9,7 @@ import { DEFAULT_FILTERS, type Filters, passes } from './radar/filters'
 import { LiveFeed, type PoolInfo } from './radar/live-feed'
 import { applyEvent, createModel, type ScopeMode, scaleLabel, syncPools } from './radar/model'
 import { type Flash, PoolTable } from './radar/pool-table'
+import { ProviderBanner } from './radar/provider-banner'
 import { Scope } from './radar/scope'
 import { useStream } from './stream-provider'
 import { Checkbox, Filter, OfflineBanner, Stat, type TabItem, Tabs } from './ui'
@@ -89,7 +90,7 @@ type StatDelta = { l1: number; l24: number; g24: number; t1: number; v1: number 
 const ZERO_DELTA: StatDelta = { l1: 0, l24: 0, g24: 0, t1: 0, v1: 0 }
 
 export const Dashboard = () => {
-	const { subscribe, connected, health, healthError } = useStream()
+	const { subscribe, connected, health, healthError, connection } = useStream()
 	const reduced = useReducedMotion()
 	const now = useNow(1000)
 	const [tab, setTab] = useState<Tab>('new')
@@ -304,6 +305,7 @@ export const Dashboard = () => {
 					reconnects={health?.sourceStats?.reconnects}
 				/>
 			)}
+			{!offline && <ProviderBanner connection={connection} />}
 			<section className="mx-auto grid w-full max-w-[1520px] grid-cols-[repeat(auto-fit,minmax(min(100%,520px),1fr))] items-center gap-x-14 gap-y-10 px-0 pt-4 pb-0 sm:px-8 sm:pt-9 sm:pb-10">
 				<div className="hidden min-w-0 sm:block">
 					<Scope
@@ -326,7 +328,8 @@ export const Dashboard = () => {
 							Every Meteora DBC pool on Solana mainnet
 						</h1>
 						<p className="hidden max-w-[44ch] text-body-l text-pretty text-ink-2 sm:block">
-							Curve progress, real flow and rug signals, streamed live from Solami Yellowstone gRPC.
+							Curve progress, real flow and rug signals, streamed live from Yellowstone gRPC or any
+							Solana RPC.
 						</p>
 					</div>
 					<div className="px-4 sm:hidden">

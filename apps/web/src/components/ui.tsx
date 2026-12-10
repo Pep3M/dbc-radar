@@ -1017,7 +1017,7 @@ export const StreamStatus = ({
 	className,
 }: {
 	connected: boolean
-	source?: string | null
+	source?: ReactNode
 	eventsPerMinute: number
 	lastEventAgeMs: number | null | undefined
 	reconnects?: number | null
@@ -1226,7 +1226,7 @@ export const ScopeGlyph = ({ size = 320, className }: { size?: number; className
 /** Connected, no events yet: "LISTENING…" next to an idle scope. */
 export const EmptyState = ({
 	title = 'Listening…',
-	children = 'Connected to Solami Yellowstone gRPC. The first DBC event will appear on the scope the moment it lands.',
+	children = 'Connected to the live stream. The first DBC event will appear on the scope the moment it lands.',
 	meta,
 	scope = true,
 	className,

@@ -26,7 +26,7 @@ const mono = Spline_Sans_Mono({
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 const title = 'DBC Radar — live Meteora launch radar'
 const description =
-	'Every Meteora Dynamic Bonding Curve launch on Solana, live: curve progress, flow, graduations and rug signals. Powered by Solami.'
+	'Every Meteora Dynamic Bonding Curve launch on Solana, live: curve progress, flow, graduations and rug signals. Streamed from Yellowstone gRPC or any Solana RPC — bring your own key.'
 const ogImage = {
 	url: `${basePath}/og-image.png`,
 	width: 1200,

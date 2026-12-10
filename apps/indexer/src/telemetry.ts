@@ -61,6 +61,11 @@ const component = (l: Link, connected: boolean): PipelineComponent => ({
  * Process-wide measurements for the "Under the hood" page. Sources call into it on the hot
  * path, so everything is O(1) per event.
  *
+ * The `grpc` link is "the transaction source": in RPC mode it counts the same things (txs/min,
+ * connection), with the logsSubscribe notification as the slot reference, so its latency there
+ * is the getTransaction round trip. `dataApi` is "the enrichment backend": Solami's Data API or
+ * the RPC calls made for metadata, holders and DBC configs.
+ *
  * Latency reference: the wall-clock moment this process first heard of a slot on the
  * Yellowstone stream (any slot status, inter-slot updates included, so usually
  * FIRST_SHRED_RECEIVED/CREATED_BANK). Neither the chain nor Blur gives a trustworthy
@@ -167,10 +172,11 @@ const createTelemetry = () => {
 		sseClients(delta: number) {
 			sse.clients += delta
 		},
-		snapshot(source: string, blurConnected: boolean): Pipeline {
+		snapshot(source: string, blurConnected: boolean, providers: Pipeline['providers']): Pipeline {
 			const matched = samples.filter((s) => s.blurMs !== null)
 			return {
 				source,
+				providers,
 				startedAt,
 				uptimeMs: Date.now() - startedAt,
 				grpc: { ...component(grpc, grpc.connectedAt > 0), lastSlot: grpc.lastSlot },

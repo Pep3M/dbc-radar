@@ -61,6 +61,7 @@ const SourceNode = ({
 	on,
 	tone,
 	strong,
+	muted,
 	metrics,
 }: {
 	node: NodeKey
@@ -71,6 +72,8 @@ const SourceNode = ({
 	on: boolean | null
 	tone: 'signal' | 'ink'
 	strong?: boolean
+	/** Not configured: dashed border, dimmed. */
+	muted?: boolean
 	metrics: ReactNode
 }) => (
 	<div
@@ -78,6 +81,7 @@ const SourceNode = ({
 		className={cx(
 			'relative z-[1] flex flex-col gap-2 border bg-bg px-4 py-3.5',
 			strong ? 'border-ink-3' : 'border-line',
+			muted && 'border-dashed text-ink-3 [&>span]:text-ink-3',
 		)}
 	>
 		<div className="flex items-center justify-between gap-2">
@@ -245,6 +249,13 @@ export const DataPath = ({ pipeline }: { pipeline: Pipeline | null }) => {
 	}, [])
 
 	const p = pipeline
+	// Older indexer builds have no `providers`: assume the original gRPC + Solami setup.
+	const providers = p?.providers
+	const grpcMode = providers ? providers.grpc != null : true
+	const solami = providers ? providers.solami : true
+	const rpcHost = providers?.rpc ?? null
+	const rpcPublic = rpcHost === 'api.mainnet-beta.solana.com'
+	const sourceHost = providers ? (providers.grpc ?? providers.rpc) : null
 	return (
 		<div className="overflow-x-auto">
 			<div
@@ -259,10 +270,16 @@ export const DataPath = ({ pipeline }: { pipeline: Pipeline | null }) => {
 				<div className="flex flex-col gap-3.5">
 					<SourceNode
 						node="grpc"
-						kicker="SOURCE OF TRUTH · gRPC"
+						kicker={`SOURCE OF TRUTH · ${grpcMode ? 'gRPC' : 'RPC WS'}`}
 						kickerClass="text-signal"
-						title="Solami Yellowstone gRPC"
-						hint="Decoded on-chain events"
+						title={
+							grpcMode
+								? 'Yellowstone gRPC'
+								: rpcPublic
+									? 'Public Solana RPC'
+									: 'Solana RPC WebSocket'
+						}
+						hint={`${sourceHost ?? 'Decoded on-chain events'}${sourceHost ? ' · decoded on-chain events' : ''}`}
 						on={p ? p.grpc.connected : null}
 						tone="signal"
 						strong
@@ -275,32 +292,55 @@ export const DataPath = ({ pipeline }: { pipeline: Pipeline | null }) => {
 					/>
 					<SourceNode
 						node="blur"
-						kicker="ENRICHMENT · WEBSOCKET"
-						title="Solami Blur WebSocket"
-						hint="Market cap, liquidity, metadata"
-						on={p ? p.blur.connected : null}
+						kicker="OPTIONAL · SOLAMI · WEBSOCKET"
+						title="Solami Blur"
+						hint={
+							solami ? 'Market cap, liquidity, metadata' : 'Off · add a Solami key for market cap'
+						}
+						on={p ? (solami ? p.blur.connected : null) : null}
 						tone="ink"
+						muted={!solami}
 						metrics={
 							<>
-								<Metric label="THROUGHPUT" value={rate(p?.blur.perMin)} />
-								<Metric label="SLOT SEEN → BLUR P50" value={ms(p?.blur.latencyP50Ms)} />
+								<Metric label="THROUGHPUT" value={solami ? rate(p?.blur.perMin) : '—'} />
+								<Metric
+									label="SLOT SEEN → BLUR P50"
+									value={solami ? ms(p?.blur.latencyP50Ms) : '—'}
+								/>
 							</>
 						}
 					/>
-					<SourceNode
-						node="api"
-						kicker="ENRICHMENT · HTTP"
-						title="Solami Data API"
-						hint="Holders, metadata"
-						on={p ? p.dataApi.connected : null}
-						tone="ink"
-						metrics={
-							<>
-								<Metric label="REQUESTS" value={rate(p?.dataApi.perMin)} />
-								<Metric label="ROUND TRIP P50" value={ms(p?.dataApi.latencyP50Ms)} />
-							</>
-						}
-					/>
+					{solami ? (
+						<SourceNode
+							node="api"
+							kicker="OPTIONAL · SOLAMI · HTTP"
+							title="Solami Data API"
+							hint="Holders, wallet tags, metadata"
+							on={p ? p.dataApi.connected : null}
+							tone="ink"
+							metrics={
+								<>
+									<Metric label="REQUESTS" value={rate(p?.dataApi.perMin)} />
+									<Metric label="ROUND TRIP P50" value={ms(p?.dataApi.latencyP50Ms)} />
+								</>
+							}
+						/>
+					) : (
+						<SourceNode
+							node="api"
+							kicker="ENRICHMENT · HTTP"
+							title={rpcHost ? `RPC · ${rpcHost}` : 'Solana RPC'}
+							hint="Metadata (DAS / on-chain), top holders, curve configs"
+							on={p ? p.dataApi.connected : null}
+							tone="ink"
+							metrics={
+								<>
+									<Metric label="REQUESTS" value={rate(p?.dataApi.perMin)} />
+									<Metric label="ROUND TRIP P50" value={ms(p?.dataApi.latencyP50Ms)} />
+								</>
+							}
+						/>
+					)}
 				</div>
 				<div />
 				<div

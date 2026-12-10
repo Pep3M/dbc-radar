@@ -197,6 +197,8 @@ export type LatencySample = {
 
 export type Pipeline = {
 	source: string
+	/** Hostnames only (no keys): who serves each link, for labels in the UI. */
+	providers: { grpc: string | null; rpc: string; solami: boolean }
 	startedAt: number
 	uptimeMs: number
 	grpc: PipelineComponent & { lastSlot: number }
@@ -279,4 +281,61 @@ export type AlertsState = {
 	stats: { fired1h: number; delivered: number; activeRules: number }
 	/** Last 50, newest first. */
 	recent: AlertFired[]
+}
+
+/**
+ * Connection settings (bring your own provider). The indexer works with any Yellowstone gRPC
+ * endpoint (Helius LaserStream, Triton, QuickNode, Shyft, Solami…) or, failing that, any
+ * Solana RPC with WebSocket support. Secrets are never sent back: only whether one is set and
+ * its last 4 characters.
+ *
+ * - `GET  /api/settings` → ConnectionStatus
+ * - `POST /api/settings` body SettingsInput → ConnectionStatus (validates, saves, hot-swaps)
+ * - `POST /api/settings?dryRun=1` → SettingsTestResult (validates only)
+ * Errors: 403 `{ error: 'locked' }` when not editable; 400 `{ error, field? }` on bad input.
+ */
+export type SourceMode = 'grpc' | 'rpc' | 'public-rpc'
+
+export type ConnectionStatus = {
+	/** Whether this browser may change settings (local/self-hosted). False on the public site. */
+	editable: boolean
+	/** Active transaction source. `public-rpc` = the free, rate-limited mainnet-beta RPC. */
+	mode: SourceMode
+	connected: boolean
+	/** Where the active values come from: saved from the browser, env vars, or built-in defaults. */
+	origin: 'browser' | 'env' | 'default'
+	grpc: { url: string | null; hasToken: boolean; tokenHint: string | null }
+	/** `url` has secrets (api-key query params, key-looking path segments) masked. */
+	rpc: { url: string; wsUrl: string | null; isPublic: boolean; das: boolean }
+	/** Optional extras: Blur (market cap / liquidity) and Data API (holder count, wallet tags). */
+	solami: { hasKey: boolean; keyHint: string | null; reachable: boolean | null }
+	enrichment: {
+		metadata: 'solami' | 'das' | 'onchain'
+		holders: 'solami' | 'rpc'
+		market: 'solami' | 'off'
+	}
+	/** Last connection/validation error of the active source, human readable. */
+	lastError: string | null
+	updatedAt: number | null
+}
+
+/**
+ * Omitted field = keep current value; `null` or '' = clear it (fall back to env/default).
+ * `reset: true` drops everything saved from the browser and goes back to env/defaults.
+ */
+export type SettingsInput = {
+	grpcUrl?: string | null
+	grpcToken?: string | null
+	rpcUrl?: string | null
+	rpcWsUrl?: string | null
+	solamiApiKey?: string | null
+	reset?: boolean
+}
+
+export type SettingsCheck = { ok: boolean; ms: number | null; error: string | null }
+
+export type SettingsTestResult = {
+	grpc: SettingsCheck | null
+	rpc: SettingsCheck
+	solami: SettingsCheck | null
 }

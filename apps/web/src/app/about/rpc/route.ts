@@ -1,5 +1,5 @@
 /*
- * Stateless relay for the "Public RPC vs Solami" race on /about. api.mainnet-beta.solana.com
+ * Stateless relay for the "Public RPC vs your stream" race on /about. api.mainnet-beta.solana.com
  * answers 403 to any request with a browser Origin header, so the visitor's naive polling
  * client sends its JSON-RPC calls here and we forward them unchanged in meaning, without the
  * Origin header. Only the two read calls the race needs are allowed (DBC program signatures

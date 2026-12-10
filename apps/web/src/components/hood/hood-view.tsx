@@ -26,7 +26,7 @@ export const HoodView = () => {
 
 	return (
 		<div className="flex flex-col">
-			<Race headline={<>Public RPC makes you ask, one call at a time. Solami keeps streaming.</>} />
+			<Race headline={<>Public RPC makes you ask, one call at a time. A stream keeps pushing.</>} />
 
 			<section className="mx-auto w-full max-w-[1520px] px-4 pb-14 sm:px-8">
 				<SectionHead title="Data path" aside="every dot is one message in flight" />

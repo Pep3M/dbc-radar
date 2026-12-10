@@ -262,7 +262,7 @@ const LogRow = ({
 )
 
 export const Race = ({ headline }: { headline: ReactNode }) => {
-	const { subscribe, connected, health } = useStream()
+	const { subscribe, connected, health, connection } = useStream()
 	const [runKey, setRunKey] = useState(0)
 	const [elapsed, setElapsed] = useState(0)
 	const [, setFlush] = useState(0)
@@ -429,7 +429,13 @@ export const Race = ({ headline }: { headline: ReactNode }) => {
 					}
 				/>
 				<Panel
-					kicker="SOLAMI · YELLOWSTONE gRPC · PUSH"
+					kicker={
+						connection?.mode === 'grpc'
+							? 'YOUR STREAM · YELLOWSTONE gRPC · PUSH'
+							: connection
+								? 'YOUR STREAM · RPC WEBSOCKET · PUSH'
+								: 'YOUR STREAM · PUSH'
+					}
 					title="Decoded DBC program events"
 					chip={
 						streaming ? (

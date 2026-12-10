@@ -1,9 +1,12 @@
 # Production compose for Dokploy. Images are built by GitHub Actions and pushed to GHCR;
 # the server only pulls.
 #
-# Dokploy → Environment:
-#   SOLAMI_API_KEY=...       (required)
-#   IMAGE_TAG=latest         (optional)
+# Dokploy → Environment (all optional; with none the indexer runs on the public RPC, lossy):
+#   GRPC_URL / GRPC_TOKEN    (any Yellowstone gRPC provider: Helius, Triton, QuickNode, Shyft…)
+#   RPC_URL / RPC_WS_URL     (any Solana RPC; also used for metadata, holders and DBC configs)
+#   SOLAMI_API_KEY=...       (optional extras: Blur market data + Data API holder tags)
+#   ALLOW_SETTINGS=0         (default here: the browser Connection page is read-only)
+#   IMAGE_TAG=latest
 #   TELEGRAM_BOT_TOKEN=...   (optional: subscriber bot; only ONE process may poll it)
 #   TELEGRAM_CHAT_ID / ALERT_* (optional, see apps/indexer/.env.example)
 #
@@ -17,7 +20,13 @@ services:
     container_name: dbc-radar-indexer
     restart: unless-stopped
     environment:
-      SOLAMI_API_KEY: ${SOLAMI_API_KEY:?SOLAMI_API_KEY is required}
+      GRPC_URL: ${GRPC_URL:-}
+      GRPC_TOKEN: ${GRPC_TOKEN:-}
+      RPC_URL: ${RPC_URL:-https://api.mainnet-beta.solana.com}
+      RPC_WS_URL: ${RPC_WS_URL:-}
+      SOLAMI_API_KEY: ${SOLAMI_API_KEY:-}
+      # The public deployment never takes keys from visitors: run your own copy for that.
+      ALLOW_SETTINGS: ${ALLOW_SETTINGS:-0}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       TELEGRAM_POLLING: ${TELEGRAM_POLLING:-1}

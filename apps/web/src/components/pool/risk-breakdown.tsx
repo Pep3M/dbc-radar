@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { PoolDetail, RiskFlag } from '@/lib/api'
+import type { ConnectionStatus, PoolDetail, RiskFlag } from '@/lib/api'
 import { int, pct, usd } from '@/lib/format'
 import { useChangeTick, useReducedMotion } from '@/lib/hooks'
+import { useStream } from '../stream-provider'
 import { FLAG_WEIGHT, RISK_HIGH, RiskMeter } from '../ui'
 import type { FlowBucket } from './model'
 
@@ -35,7 +36,11 @@ const RULE: Record<RiskFlag, string> = {
 }
 
 /** Evidence line per flag, from fields the indexer already sends (never invented). */
-const evidence = (data: PoolDetail, flow5m: FlowBucket[]): Record<RiskFlag, string> => {
+const evidence = (
+	data: PoolDetail,
+	flow5m: FlowBucket[],
+	connection: ConnectionStatus | null,
+): Record<RiskFlag, string> => {
 	const b5 = flow5m.reduce((a, b) => a + b.buyUsd, 0)
 	const s5 = flow5m.reduce((a, b) => a + b.sellUsd, 0)
 	return {
@@ -50,16 +55,20 @@ const evidence = (data: PoolDetail, flow5m: FlowBucket[]): Record<RiskFlag, stri
 			: 'No buys yet',
 		concentrated:
 			data.top10Pct == null
-				? 'Waiting for holders from Solami Data API'
-				: `Top 10 hold ${pct(data.top10Pct)} · ${int(data.holders)} holders`,
+				? 'No holder snapshot yet'
+				: data.holders == null
+					? `Top 10 hold ${pct(data.top10Pct)} · holder count unavailable`
+					: `Top 10 hold ${pct(data.top10Pct)} · ${int(data.holders)} holders`,
 		wash_trading: data.trades
 			? `${(data.uniqueTraders / data.trades).toFixed(2)} traders per trade · ${data.trades} trades`
 			: 'No trades yet',
 		dumping: `5m sells ${usd(s5)} vs buys ${usd(b5)}`,
 		fresh_wallets:
-			data.freshHolders == null
-				? 'Waiting for holders from Solami Data API'
-				: `${data.freshHolders} fresh wallets in top 20`,
+			data.freshHolders != null
+				? `${data.freshHolders} fresh wallets in top 20`
+				: connection && connection.enrichment.holders !== 'solami'
+					? 'Wallet age tags need a Solami key'
+					: 'No holder snapshot yet',
 	}
 }
 
@@ -82,7 +91,8 @@ export const RiskBreakdown = ({
 	const [showAll, setShowAll] = useState(false)
 	const reduced = useReducedMotion()
 	const flags = ORDER.filter((f) => data.risk.flags.includes(f))
-	const ev = evidence(data, flow5m)
+	const { connection } = useStream()
+	const ev = evidence(data, flow5m, connection)
 	const high = data.risk.score >= RISK_HIGH
 	const inactive = ORDER.filter((f) => !flags.includes(f))
 	const rowsRef = useRef<HTMLDivElement>(null)

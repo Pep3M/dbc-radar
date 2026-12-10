@@ -19,6 +19,7 @@ export const usePolling = <T>(
 	const [error, setError] = useState<Error | null>(null)
 	const fetcherRef = useRef(fetcher)
 	fetcherRef.current = fetcher
+	const tickRef = useRef<() => Promise<void>>(async () => {})
 
 	useEffect(() => {
 		let active = true
@@ -30,7 +31,10 @@ export const usePolling = <T>(
 					setData(value)
 					setError(null)
 				})
-				.catch((err: Error) => active && setError(err))
+				.catch((err: Error) => {
+					if (active) setError(err)
+				})
+		tickRef.current = tick
 		tick()
 		const timer = setInterval(tick, intervalMs)
 		return () => {
@@ -39,7 +43,10 @@ export const usePolling = <T>(
 		}
 	}, [intervalMs, ...deps])
 
-	return { data, error }
+	/** Fetch now, outside the interval (e.g. after a write). */
+	const refresh = useCallback(() => tickRef.current(), [])
+
+	return { data, error, refresh }
 }
 
 export const useNow = (intervalMs = 1000) => {

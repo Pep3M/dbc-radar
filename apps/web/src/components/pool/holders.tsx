@@ -2,6 +2,8 @@
 
 import type { PoolDetail } from '@/lib/api'
 import { int, links, pct, shortAddress } from '@/lib/format'
+import { HOLDER_COUNT_NEEDS, holderCountUnavailable, holdersSource } from '@/lib/providers'
+import { useStream } from '../stream-provider'
 
 const TAG_CLASS = {
 	creator: 'border-risk text-risk',
@@ -11,11 +13,14 @@ const TAG_CLASS = {
 
 /**
  * Top holders (curve / DAMM vaults excluded) with share bars relative to the largest holder
- * and CREATOR / BOT / FRESH tags, from the Solami Data API via the indexer.
+ * and CREATOR / BOT / FRESH tags (tags only with a Solami key), from whichever holder backend the
+ * indexer runs on.
  */
 export const Holders = ({ data, className }: { data: PoolDetail; className?: string }) => {
 	const holders = (data.holdersTop ?? []).slice(0, 12)
 	const max = holders.reduce((a, h) => Math.max(a, h.pct), 0) || 1
+	const { connection } = useStream()
+	const noCount = data.holders == null && holderCountUnavailable(connection)
 	return (
 		<section className={`min-w-0 border-t border-line ${className ?? ''}`}>
 			<header className="flex items-baseline justify-between gap-3 border-b border-line-soft pt-3 pb-2 sm:pt-4 sm:pb-3">
@@ -28,7 +33,8 @@ export const Holders = ({ data, className }: { data: PoolDetail; className?: str
 			</header>
 			{holders.length === 0 ? (
 				<p className="py-8 font-mono text-data text-ink-3">
-					Waiting for the holder snapshot from Solami Data API…
+					No holder snapshot yet: it is taken for pools with recent trades,{' '}
+					{holdersSource(connection)}.
 				</p>
 			) : (
 				<ol>
@@ -73,8 +79,9 @@ export const Holders = ({ data, className }: { data: PoolDetail; className?: str
 				</ol>
 			)}
 			<p className="pt-2.5 font-mono text-[10.5px] text-ink-3">
-				{int(data.holders)} holders · {data.freshHolders ?? '—'} fresh wallets in top 20 · via
-				Solami Data API
+				{noCount ? HOLDER_COUNT_NEEDS : `${int(data.holders)} holders`}
+				{data.freshHolders != null && ` · ${data.freshHolders} fresh wallets in top 20`} ·{' '}
+				{holdersSource(connection)}
 			</p>
 		</section>
 	)

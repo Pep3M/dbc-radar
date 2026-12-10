@@ -16,6 +16,7 @@ import {
 	usd,
 } from '@/lib/format'
 import { useChangeTick, useNow, useReducedMotion } from '@/lib/hooks'
+import { holdersHint, marketHint } from '@/lib/providers'
 import { CandleChart, type ChartMarker } from './candle-chart'
 import { BondingCurve } from './pool/bonding-curve'
 import { FlowMeter } from './pool/flow-meter'
@@ -580,6 +581,10 @@ const StatsGrid = ({
 }) => {
 	const graduated = data.graduatedAt != null
 	const created = data.createdAt ?? data.firstSeenAt
+	const { connection } = useStream()
+	// Name the backend when it's on; say what's missing only while the value is missing.
+	const sourced = (value: number | null, hint: string | undefined) =>
+		value == null || hint?.startsWith('via ') ? hint : undefined
 	return (
 		<section className="mt-4 grid grid-cols-2 border-t border-line sm:mt-0 sm:grid-cols-[repeat(auto-fit,minmax(176px,1fr))]">
 			<PriceStat value={data.priceUsd} hint={graduated ? 'last on curve' : 'on curve'} />
@@ -590,8 +595,16 @@ const StatsGrid = ({
 				hint={`${reserveLine(data, quote)} quote`}
 				tone={hot ? 'signal' : 'default'}
 			/>
-			<PoolStat label="Market cap" value={usd(data.mcapUsd)} hint="via Solami Blur" />
-			<PoolStat label="Liquidity" value={usd(data.liquidityUsd)} hint="via Solami Blur" />
+			<PoolStat
+				label="Market cap"
+				value={usd(data.mcapUsd)}
+				hint={sourced(data.mcapUsd, marketHint(connection))}
+			/>
+			<PoolStat
+				label="Liquidity"
+				value={usd(data.liquidityUsd)}
+				hint={sourced(data.liquidityUsd, marketHint(connection))}
+			/>
 			<PoolStat
 				className="max-sm:hidden"
 				label="Volume"
@@ -611,7 +624,11 @@ const StatsGrid = ({
 				}
 				hint="count"
 			/>
-			<PoolStat label="Holders" value={int(data.holders)} hint="via Solami Data API" />
+			<PoolStat
+				label="Holders"
+				value={int(data.holders)}
+				hint={sourced(data.holders, holdersHint(connection))}
+			/>
 			<PoolStat
 				label="Top buyer"
 				value={data.buyVolume ? pct(data.topBuyerShare, 0) : EMPTY}

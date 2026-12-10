@@ -104,6 +104,14 @@ export const openDb = (path: string) => {
 		CREATE TABLE IF NOT EXISTS telegram_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 		-- Dedupe for Telegram-only triggers (per-level curve crossings, flags outside ALERT_FLAGS).
 		CREATE TABLE IF NOT EXISTS telegram_sent (key TEXT PRIMARY KEY, ts INTEGER NOT NULL);
+
+		-- Connection settings saved from the browser (providers.ts). Holds provider keys: the
+		-- database lives in the gitignored data/ folder and is never served.
+		CREATE TABLE IF NOT EXISTS settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL,
+			updated_at INTEGER NOT NULL
+		);
 	`)
 	migrate(db)
 	// One-off cleanup of names stored before enrich.ts stripped bidi controls.

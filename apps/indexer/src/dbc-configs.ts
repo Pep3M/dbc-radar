@@ -5,7 +5,7 @@ import {
 	deriveDammV2PoolAddress,
 } from '@meteora-ag/dynamic-bonding-curve-sdk'
 import { PublicKey } from '@solana/web3.js'
-import { config } from './config'
+import { rpcCall } from './chain/rpc'
 import type { CurvePoint } from './domain/api'
 import type { Db } from './store/db'
 
@@ -85,9 +85,6 @@ const decodeConfig = (data: Buffer): Fields | null => {
 	}
 }
 
-const rpcUrl = () =>
-	config.solamiApiKey ? `${config.solamiRpcUrl}?api_key=${config.solamiApiKey}` : config.rpcUrl
-
 /**
  * Bonding curve shape from the config's segments. Between consecutive sqrt prices the
  * pool behaves like a constant-liquidity range: Δquote = L · Δ√P / 2^128 (raw units,
@@ -126,10 +123,10 @@ const sampleCurve = (row: ConfigRow, baseDecimals: number, quoteDecimals: number
 }
 
 /**
- * Fetches each DBC config account once (Solami RPC when a key is set, public RPC
- * otherwise), batched with getMultipleAccounts, and caches it in SQLite.
+ * Fetches each DBC config account once through the active RPC (getter: it changes when the
+ * settings are saved), batched with getMultipleAccounts, and caches it in SQLite.
  */
-export const createConfigStore = (db: Db) => {
+export const createConfigStore = (db: Db, rpcUrl: () => string) => {
 	const stats = { fetched: 0, errors: 0 }
 	const failedAt = new Map<string, number>()
 	const curveCache = new Map<string, CurvePoint[] | null>()
@@ -158,24 +155,13 @@ export const createConfigStore = (db: Db) => {
 			.slice(0, RPC_BATCH)
 		if (configs.length === 0) return
 		try {
-			const res = await fetch(rpcUrl(), {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					jsonrpc: '2.0',
-					id: 1,
-					method: 'getMultipleAccounts',
-					params: [configs, { encoding: 'base64' }],
-				}),
-				signal: AbortSignal.timeout(15_000),
-			})
-			if (!res.ok) throw new Error(`RPC → ${res.status}`)
-			const body = (await res.json()) as {
-				result?: { value: ({ data: [string, string] } | null)[] }
-				error?: { message: string }
-			}
-			if (!body.result) throw new Error(body.error?.message ?? 'no result')
-			body.result.value.forEach((account, i) => {
+			const result = await rpcCall<{ value: ({ data: [string, string] } | null)[] }>(
+				rpcUrl(),
+				'getMultipleAccounts',
+				[configs, { encoding: 'base64' }],
+				15_000,
+			)
+			result.value.forEach((account, i) => {
 				const decoded = account ? decodeConfig(Buffer.from(account.data[0], 'base64')) : null
 				if (!decoded) {
 					failedAt.set(configs[i], now)

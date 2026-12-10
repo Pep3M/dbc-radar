@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
+import type { ConnectionStatus } from '@/lib/api'
 import { useHydrated } from '@/lib/hooks'
+import { MODE_LABEL, modeChip, sourceHost } from '@/lib/providers'
 import { AlertBell } from './alerts/alert-bell'
 import { AlertToasts } from './alerts/alert-toasts'
 import { useStream } from './stream-provider'
@@ -21,6 +23,7 @@ const NAV: NavItem[] = [
 	{ href: '/', label: 'Radar', match: (p) => p === '/' || p.startsWith('/pool') },
 	{ href: '/alerts', label: 'Alerts', match: (p) => p.startsWith('/alerts') },
 	{ href: '/about', label: 'Under the hood', match: (p) => p.startsWith('/about') },
+	{ href: '/settings', label: 'Connection', match: (p) => p.startsWith('/settings') },
 ]
 
 /** Mobile tab bar. FEED jumps to the radar's `#feed` section (give the live feed that id). */
@@ -29,6 +32,7 @@ const MOBILE_NAV: NavItem[] = [
 	{ href: '/#feed', label: 'Feed', match: () => false },
 	NAV[1],
 	{ href: '/about', label: 'Hood', match: NAV[2].match },
+	{ href: '/settings', label: 'Connect', match: NAV[3].match },
 ]
 
 const NavDot = ({ active }: { active: boolean }) => (
@@ -86,26 +90,37 @@ const MobileLinks = ({ path }: { path: string | null }) => (
 )
 const ActiveMobileLinks = () => <MobileLinks path={usePathname()} />
 
+/** Active provider (`gRPC · laserstream…helius`), linking to the connection settings. */
+const ConnectionChip = ({ status }: { status: ConnectionStatus }) => (
+	<Link
+		href="/settings"
+		title={`Connection: ${MODE_LABEL[status.mode]}${sourceHost(status) ? ` · ${sourceHost(status)}` : ''}`}
+		className={`underline decoration-line underline-offset-[3px] transition-colors hover:text-signal hover:decoration-signal ${status.mode === 'public-rpc' || !status.connected ? 'text-sell' : 'text-ink'}`}
+	>
+		{modeChip(status)}
+	</Link>
+)
+
 /** Header right side: heartbeat trace + stream status (full on desktop, compact on mobile). */
 export const HeaderStreamStatus = () => {
-	const { connected, eventsPerMinute, health, healthError, subscribe } = useStream()
+	const { connected, eventsPerMinute, health, healthError, subscribe, connection } = useStream()
 	const [intensity, setIntensity] = useState(0)
 	const live = connected && !healthError
 	const props = {
 		connected: live,
 		eventsPerMinute,
 		intensity,
-		source: health?.source,
+		source: connection ? <ConnectionChip status={connection} /> : health?.source,
 		lastEventAgeMs: health?.lastEventAgeMs,
 		reconnects: health?.sourceStats?.reconnects,
 	}
 	return (
 		<>
-			<div className="hidden items-center gap-[22px] lg:flex">
+			<div className="hidden items-center gap-[22px] xl:flex">
 				<Heartbeat subscribe={subscribe} onIntensity={setIntensity} />
 				<StreamStatus {...props} />
 			</div>
-			<StreamStatus {...props} variant="compact" className="lg:hidden" />
+			<StreamStatus {...props} variant="compact" className="xl:hidden" />
 		</>
 	)
 }
@@ -139,7 +154,7 @@ export const MobileNav = () => {
 	return (
 		<nav
 			aria-label="Main"
-			className="fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-4 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] font-mono text-[10px] tracking-[0.06em] uppercase sm:hidden"
+			className="fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-5 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] font-mono text-[10px] tracking-[0.06em] uppercase sm:hidden"
 		>
 			{hydrated ? <ActiveMobileLinks /> : <MobileLinks path={null} />}
 		</nav>
@@ -148,15 +163,10 @@ export const MobileNav = () => {
 
 export const Footer = () => (
 	<footer className="mx-auto mt-auto w-full max-w-[1520px] border-t border-line-soft px-4 pt-[18px] pb-24 font-mono text-data-s leading-[1.6] text-ink-3 sm:px-8 sm:pb-10">
-		Built for Colosseum Crypto World&apos;s Fair · data via{' '}
-		<a
-			href="https://solami.dev"
-			target="_blank"
-			rel="noopener noreferrer"
-			className="text-ink underline decoration-line hover:text-signal"
-		>
-			Solami
-		</a>{' '}
+		Built for Colosseum Crypto World&apos;s Fair · streamed from Yellowstone gRPC or any Solana RPC,{' '}
+		<Link href="/settings" className="text-ink underline decoration-line hover:text-signal">
+			bring your own key
+		</Link>{' '}
 		· by{' '}
 		<a
 			href="https://pep3marquez.com"
