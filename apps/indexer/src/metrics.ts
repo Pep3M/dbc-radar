@@ -57,7 +57,12 @@ type PoolRow = {
 	creator_sold: number
 }
 
-const POOL_SELECT = `
+/**
+ * Per-pool aggregates over `trades`. `from` must already be narrowed to a few pools (with its
+ * own ORDER BY … LIMIT): aggregating every pool before sorting took over a minute once the DB
+ * held millions of trades, and bun:sqlite blocks the event loop meanwhile.
+ */
+const poolSelect = (from = 'pools') => `
 	SELECT p.*,
 		tk.name, tk.symbol, tk.image, tk.twitter, tk.website, tk.mcap_usd, tk.liquidity_usd,
 		tk.holders, tk.top10_pct, tk.bot_pct, tk.fresh_holders,
@@ -79,7 +84,7 @@ const POOL_SELECT = `
 			)
 		), 0) AS top_buyer_volume,
 		coalesce(sum(CASE WHEN t.side = 'sell' AND t.trader = p.creator THEN t.usd_amount END), 0) AS creator_sold
-	FROM pools p
+	FROM ${from} p
 	LEFT JOIN tokens tk ON tk.mint = p.base_mint
 	LEFT JOIN tokens qt ON qt.mint = p.quote_mint
 	LEFT JOIN dbc_configs cfg ON cfg.config = p.config
@@ -161,6 +166,7 @@ const ORDER_BY: Record<PoolSort, string> = {
 	progress: 'p.progress DESC NULLS LAST',
 }
 
+const HOT_CANDIDATES = 300
 const FLOW_5M = { windowMs: 5 * 60_000, bucketMs: 10_000 }
 const FLOW_1H = { windowMs: 60 * 60_000, bucketMs: 60_000 }
 
@@ -172,28 +178,34 @@ export const createMetrics = (db: Db, prices: PriceFeed, configs: ConfigStore) =
 		return { ...summary, priceUsd }
 	}
 
-	const listQuery = (order: string) =>
+	// `hot` sorts by an aggregate, so its candidates are the most recently traded pools: anything
+	// with 5-minute volume is among them unless more than HOT_CANDIDATES pools traded in 5 minutes.
+	const listQuery = (sort: PoolSort) =>
 		db.query<PoolRow, { since5m: number; limit: number; onlyNew: number }>(
-			`${POOL_SELECT}
-			WHERE p.graduated_at IS NULL AND ($onlyNew = 0 OR p.created_at IS NOT NULL)
-			GROUP BY p.pool ORDER BY ${order} LIMIT $limit`,
+			`${poolSelect(`(
+				SELECT * FROM pools p
+				WHERE p.graduated_at IS NULL AND ($onlyNew = 0 OR p.created_at IS NOT NULL)
+				ORDER BY ${sort === 'hot' ? 'p.last_trade_at DESC NULLS LAST' : ORDER_BY[sort]}
+				LIMIT ${sort === 'hot' ? `max($limit, ${HOT_CANDIDATES})` : '$limit'}
+			)`)}
+			GROUP BY p.pool ORDER BY ${ORDER_BY[sort]} LIMIT $limit`,
 		)
 	const listQueries: Record<PoolSort, ReturnType<typeof listQuery>> = {
-		new: listQuery(ORDER_BY.new),
-		hot: listQuery(ORDER_BY.hot),
-		progress: listQuery(ORDER_BY.progress),
+		new: listQuery('new'),
+		hot: listQuery('hot'),
+		progress: listQuery('progress'),
 	}
 
 	const oneQuery = db.query<PoolRow, { since5m: number; pool: string }>(
-		`${POOL_SELECT} WHERE p.pool = $pool GROUP BY p.pool`,
+		`${poolSelect()} WHERE p.pool = $pool GROUP BY p.pool`,
 	)
 
 	const graduatedQuery = db.query<PoolRow, { since5m: number; limit: number }>(
-		`${POOL_SELECT} WHERE p.graduated_at IS NOT NULL GROUP BY p.pool ORDER BY p.graduated_at DESC LIMIT $limit`,
+		`${poolSelect('(SELECT * FROM pools WHERE graduated_at IS NOT NULL ORDER BY graduated_at DESC LIMIT $limit)')} GROUP BY p.pool ORDER BY p.graduated_at DESC`,
 	)
 
 	const activeQuery = db.query<PoolRow, { since5m: number; activeSince: number; limit: number }>(
-		`${POOL_SELECT} WHERE p.last_trade_at >= $activeSince GROUP BY p.pool LIMIT $limit`,
+		`${poolSelect('(SELECT * FROM pools WHERE last_trade_at >= $activeSince LIMIT $limit)')} GROUP BY p.pool`,
 	)
 
 	const recentTrades = db.query<TradeRow, { pool: string; limit: number }>(

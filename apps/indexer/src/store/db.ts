@@ -28,6 +28,7 @@ export const openDb = (path: string) => {
 		);
 		CREATE INDEX IF NOT EXISTS pools_created_at ON pools (created_at);
 		CREATE INDEX IF NOT EXISTS pools_last_trade_at ON pools (last_trade_at);
+		CREATE INDEX IF NOT EXISTS pools_graduated_at ON pools (graduated_at);
 
 		CREATE TABLE IF NOT EXISTS trades (
 			signature TEXT NOT NULL,
